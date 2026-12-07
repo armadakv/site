@@ -7,8 +7,14 @@
  *   src/generated/docs-manifest.json — version + page index
  *   public/docs-static/<version>/   — static assets (images, etc.)
  *
- * Local dev:   reads from ../armada (sibling checkout)
+ * Local dev:   reads from ../armada (sibling checkout), or from ARMADA_REPO_PATH if set
  * CI/Netlify:  clones https://github.com/armadakv/armada.git into a temp dir
+ *
+ * Release notes are merged into docs/changelog.md on the default branch only after
+ * the release is tagged, so a tag's own changelog never contains its own notes.
+ * Every version's changelog page is therefore built from the default branch's
+ * changelog, cut off at that version. The latest release's summary is written to
+ * the manifest for the home page.
  */
 
 import fs from 'node:fs';
@@ -19,9 +25,25 @@ import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SITE_ROOT = path.resolve(__dirname, '..');
-const ARMADA_LOCAL = path.resolve(SITE_ROOT, '..', 'armada');
+const ARMADA_LOCAL = process.env.ARMADA_REPO_PATH
+  ? path.resolve(process.env.ARMADA_REPO_PATH)
+  : path.resolve(SITE_ROOT, '..', 'armada');
 const ARMADA_REMOTE = 'https://github.com/armadakv/armada.git';
-const SEMVER_RE = /^v\d+\.\d+/;
+const GITHUB_URL = 'https://github.com/armadakv/armada';
+// Released versions only: pre-release tags (v1.0.0-rc.1) get no docs version.
+const SEMVER_RE = /^v\d+\.\d+\.\d+$/;
+const DEFAULT_BRANCH_REFS = [
+  'main',
+  'master',
+  'origin/main',
+  'origin/master',
+  'v2',
+  'origin/v2',
+  'HEAD',
+];
+const CHANGELOG_FILE = 'docs/changelog.md';
+// A generated release entry heading: "## v0.5.1 - 2026-12-04".
+const RELEASE_HEADING_RE = /^## (v\d+\.\d+\.\d+)[ \t]+-[ \t]+(\d{4}-\d{2}-\d{2})[ \t]*$/;
 
 function run(cmd, opts = {}) {
   return execSync(cmd, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], ...opts }).trim();
@@ -51,7 +73,18 @@ function getRepoPath() {
   };
 }
 
-/** List all semver tags, newest first, preceded by 'main'. */
+/** Compare two vX.Y.Z versions; negative when a is older than b. */
+function compareVersions(a, b) {
+  const pa = a.replace(/^v/, '').split('.').map(Number);
+  const pb = b.replace(/^v/, '').split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/** List all release tags, newest first, preceded by 'main'. */
 function getVersions(repoPath) {
   let raw = '';
   try {
@@ -61,17 +94,9 @@ function getVersions(repoPath) {
   }
   const tags = raw
     .split('\n')
-    .filter((t) => SEMVER_RE.test(t.trim()))
     .map((t) => t.trim())
-    .sort((a, b) => {
-      const pa = a.replace(/^v/, '').split(/[.\-]/).map(Number);
-      const pb = b.replace(/^v/, '').split(/[.\-]/).map(Number);
-      for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-        const d = (pb[i] || 0) - (pa[i] || 0);
-        if (d !== 0) return d;
-      }
-      return 0;
-    });
+    .filter((t) => SEMVER_RE.test(t))
+    .sort((a, b) => compareVersions(b, a));
   return ['main', ...tags];
 }
 
@@ -153,6 +178,138 @@ function fileToSlug(relPath) {
   return relPath.replace(/\.md$/, '').split('/');
 }
 
+/** Heading anchor, computed exactly as slugifyHeading in src/components/DocsContent.tsx. */
+function headingAnchor(text) {
+  return text
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .trim();
+}
+
+/**
+ * Split a changelog into the text before the first release (front matter, title,
+ * intro), the leading run of generated "## vX.Y.Z - YYYY-MM-DD" entries (newest
+ * first), and the tail from the first other "## " heading on ("Earlier releases",
+ * the Regatta history, whose undated version headings are not Armada releases).
+ */
+function parseChangelog(content) {
+  const headings = [...content.matchAll(/^## .*$/gm)];
+  const releases = [];
+  let tailStart = content.length;
+  for (const [i, h] of headings.entries()) {
+    const m = h[0].match(RELEASE_HEADING_RE);
+    if (!m) {
+      tailStart = h.index;
+      break;
+    }
+    const end = i + 1 < headings.length ? headings[i + 1].index : content.length;
+    releases.push({
+      version: m[1],
+      date: m[2],
+      heading: h[0].slice(3).trim(),
+      text: content.slice(h.index, end),
+    });
+  }
+  const firstStart = headings.length > 0 ? headings[0].index : content.length;
+  return {
+    preamble: content.slice(0, firstStart),
+    releases,
+    tail: content.slice(releases.length > 0 ? tailStart : firstStart),
+  };
+}
+
+/** Entry shown for a tagged release whose notes are not merged into the changelog yet. */
+function pendingEntry(version, previous) {
+  const compare = previous
+    ? ` and the [changes since ${previous}](${GITHUB_URL}/compare/${previous}...${version})`
+    : '';
+  return (
+    `## ${version}\n\n` +
+    `The release notes for ${version} are not in the documentation yet. Until they are, see ` +
+    `the [${version} release on GitHub](${GITHUB_URL}/releases/tag/${version})${compare}.\n\n`
+  );
+}
+
+/**
+ * The changelog page for `version`: the default branch's changelog without the
+ * releases newer than `version`. Tags newer than every entry (tagged, notes not
+ * merged yet) get a pending entry each. `main` shows every release.
+ */
+function changelogFor(version, changelog, tags) {
+  const upTo = version === 'main' ? tags[0] : version;
+  const entries =
+    version === 'main'
+      ? changelog.releases
+      : changelog.releases.filter((r) => compareVersions(r.version, version) <= 0);
+  const newest = changelog.releases[0]?.version;
+  const pending = upTo
+    ? tags
+        .filter((t) => compareVersions(t, upTo) <= 0 && (!newest || compareVersions(t, newest) > 0))
+        .map((t) => pendingEntry(t, tags[tags.indexOf(t) + 1]))
+        .join('')
+    : '';
+  return changelog.preamble + pending + entries.map((r) => r.text).join('') + changelog.tail;
+}
+
+/** Plain text of an inline markdown fragment: links, emphasis and code marks removed. */
+function plainText(markdown) {
+  return markdown
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Body of a "### <title>" subsection of a release entry, or ''. */
+function subsection(entryText, title) {
+  const lines = entryText.split('\n');
+  const start = lines.findIndex((l) => l.trim().toLowerCase() === `### ${title}`.toLowerCase());
+  if (start === -1) return '';
+  const end = lines.findIndex((l, i) => i > start && /^#{2,3} /.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n');
+}
+
+/** Home page summary of the latest release, from its changelog entry if merged. */
+function latestReleaseSummary(version, date, changelog) {
+  const entry = changelog.releases.find((r) => r.version === version);
+  if (!entry) {
+    return {
+      version,
+      date,
+      notesPublished: false,
+      href: `${GITHUB_URL}/releases/tag/${version}`,
+      summary: null,
+      highlights: [],
+    };
+  }
+  const about =
+    subsection(entry.text, 'About this release')
+      .trim()
+      .split(/\n\s*\n/)[0] ?? '';
+  const highlights = [...subsection(entry.text, 'Highlights').matchAll(/^[-*] \*\*(.+?)\*\*/gm)]
+    .map((m) => plainText(m[1]).replace(/\.$/, ''))
+    .slice(0, 4);
+  return {
+    version,
+    date: entry.date ?? date,
+    notesPublished: true,
+    href: `/docs/${version}/changelog#${headingAnchor(entry.heading)}`,
+    summary: about ? plainText(about) : null,
+    highlights,
+  };
+}
+
+/** Creation date (YYYY-MM-DD) of a tag's commit, or null. */
+function tagDate(repoPath, tag) {
+  try {
+    return run(`git -C ${repoPath} log -1 --format=%cs "refs/tags/${tag}"`) || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Rewrite image references and relative markdown links in a doc's content.
  *
@@ -212,20 +369,30 @@ async function main() {
 
   try {
     const versions = getVersions(repoPath);
+    const tags = versions.filter((v) => v !== 'main');
     console.log('Versions found:', versions.join(', '));
+
+    // The default branch's changelog is the only one holding every release's notes.
+    const defaultRef = DEFAULT_BRANCH_REFS.find((ref) => listDocsFiles(repoPath, ref).length > 0);
+    const changelogText = defaultRef ? readTextAtRef(repoPath, defaultRef, CHANGELOG_FILE) : null;
+    const changelog = changelogText ? parseChangelog(changelogText) : null;
+    if (changelog) {
+      console.log(
+        `Changelog from ${defaultRef}: ${changelog.releases.map((r) => r.version).join(', ') || 'no releases'}`,
+      );
+    } else {
+      console.warn('No changelog on the default branch; each version keeps its own');
+    }
 
     const manifest = {
       versions,
       defaultVersion: 'main', // resolved below after processing
+      latestRelease: null,
       byVersion: {},
     };
 
     for (const version of versions) {
-      // For local bare repos (CI), "main" may be refs/heads/main
-      const refs =
-        version === 'main'
-          ? ['main', 'master', 'origin/main', 'origin/master', 'v2', 'origin/v2', 'HEAD']
-          : [version, `refs/tags/${version}`];
+      const refs = version === 'main' ? DEFAULT_BRANCH_REFS : [version, `refs/tags/${version}`];
 
       let allFiles = [];
       let usedRef = null;
@@ -243,6 +410,7 @@ async function main() {
       }
 
       const mdFiles = allFiles.filter((f) => f.endsWith('.md'));
+      if (changelog && !mdFiles.includes(CHANGELOG_FILE)) mdFiles.push(CHANGELOG_FILE);
       const staticFiles = allFiles.filter((f) => f.startsWith('docs/static/'));
 
       console.log(
@@ -258,7 +426,10 @@ async function main() {
       // Process and write markdown files
       for (const fullPath of mdFiles) {
         const relPath = fullPath.slice('docs/'.length); // e.g. "quickstart.md"
-        const content = readTextAtRef(repoPath, usedRef, fullPath);
+        const content =
+          fullPath === CHANGELOG_FILE && changelog
+            ? changelogFor(version, changelog, tags)
+            : readTextAtRef(repoPath, usedRef, fullPath);
         if (content === null) {
           console.warn(`  Could not read ${fullPath}, skipping`);
           continue;
@@ -324,6 +495,17 @@ async function main() {
     manifest.versions = versionsWithPages;
     const latestTag = versionsWithPages.find((v) => v !== 'main');
     manifest.defaultVersion = latestTag ?? 'main';
+    if (latestTag) {
+      manifest.latestRelease = latestReleaseSummary(
+        latestTag,
+        tagDate(repoPath, latestTag),
+        changelog ?? { releases: [] },
+      );
+      const { notesPublished, href } = manifest.latestRelease;
+      console.log(
+        `Latest release: ${latestTag} (notes ${notesPublished ? 'published' : 'pending'}, ${href})`,
+      );
+    }
 
     // Write manifest
     const manifestPath = path.join(SITE_ROOT, 'src', 'generated', 'docs-manifest.json');

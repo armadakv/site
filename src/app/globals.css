@@ -5,6 +5,28 @@
 :root {
   --background: #0a0a0a;
   --foreground: #ededed;
+  /* The site is always dark: native controls and scrollbars follow it. */
+  color-scheme: dark;
+  /* Inherited by every scroll container: slate-700 thumb on a transparent track. */
+  scrollbar-color: #334155 transparent;
+}
+
+/* Browsers without scrollbar-color (older Safari). */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #334155;
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
 }
 
 @theme inline {

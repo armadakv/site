@@ -1,7 +1,13 @@
 import { notFound } from 'next/navigation';
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { getManifest, getDocPage, getSidebarSections, getAdjacentPages } from '@/lib/docs';
+import {
+  getManifest,
+  getDocPage,
+  getSidebarSections,
+  getAdjacentPages,
+  getVersionOptions,
+} from '@/lib/docs';
 import DocsSidebar from '@/components/DocsSidebar';
 import DocsMobileNav from '@/components/DocsMobileNav';
 import DocsContent from '@/components/DocsContent';
@@ -78,6 +84,7 @@ export default async function DocsPage({ params }: PageProps) {
   const sections = getSidebarSections(version);
   const { prev, next } = getAdjacentPages(version, resolvedSlug);
   const editUrl = getGitHubEditUrl(version, doc.page.file);
+  const versionOptions = getVersionOptions(resolvedSlug);
 
   return (
     <div className="flex flex-1 flex-col">
@@ -86,7 +93,7 @@ export default async function DocsPage({ params }: PageProps) {
         sections={sections}
         currentSlug={resolvedSlug}
         currentVersion={version}
-        versions={manifest.versions}
+        versionOptions={versionOptions}
       />
       <div className="mx-auto flex w-full max-w-screen-xl flex-1">
         {/* Sidebar - hidden on mobile */}
@@ -95,7 +102,7 @@ export default async function DocsPage({ params }: PageProps) {
             sections={sections}
             currentSlug={resolvedSlug}
             currentVersion={version}
-            versions={manifest.versions}
+            versionOptions={versionOptions}
           />
         </div>
 

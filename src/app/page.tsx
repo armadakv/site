@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { TopologyBackdrop } from '@/components/TopologyAnimation';
+import { getManifest, latestDocsHref, type LatestRelease } from '@/lib/docs';
 
 /** Small line icons in the site palette; `currentColor` follows the card's text colour. */
 const icon = {
@@ -103,6 +104,80 @@ for _, kv := range resp.Kvs {
 	fmt.Println(string(kv.Key), string(kv.Value), kv.ModRevision)
 }`;
 
+/** Links to the release notes in the docs, or to GitHub while the notes are pending. */
+function ReleaseLink({
+  release,
+  className,
+  children,
+}: {
+  release: LatestRelease;
+  className: string;
+  children: React.ReactNode;
+}) {
+  if (release.href.startsWith('/')) {
+    return (
+      <Link href={release.href} className={className}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a href={release.href} target="_blank" rel="noopener noreferrer" className={className}>
+      {children}
+    </a>
+  );
+}
+
+/** "What's new" strip under the hero, from the latest release's changelog entry. */
+function LatestReleaseSection({ release }: { release: LatestRelease }) {
+  if (!release.notesPublished || (!release.summary && release.highlights.length === 0)) {
+    return null;
+  }
+  return (
+    <section className="border-b border-slate-200 bg-slate-50 px-6 py-10 dark:border-slate-800 dark:bg-slate-900">
+      <div className="mx-auto flex max-w-screen-xl flex-col gap-6 lg:flex-row lg:items-start lg:gap-12">
+        <div className="lg:w-1/3">
+          <p className="mb-1 text-xs font-semibold tracking-wider text-blue-600 uppercase dark:text-blue-400">
+            Latest release
+          </p>
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50">
+            What&apos;s new in {release.version}
+          </h2>
+          {release.date && (
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+              Released {release.date}
+            </p>
+          )}
+        </div>
+        <div className="flex flex-col gap-4 lg:w-2/3">
+          {release.summary && (
+            <p className="leading-relaxed text-slate-600 dark:text-slate-300">{release.summary}</p>
+          )}
+          {release.highlights.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {release.highlights.map((highlight) => (
+                <li
+                  key={highlight}
+                  className="flex gap-2 text-sm text-slate-700 dark:text-slate-300"
+                >
+                  <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                  {highlight}
+                </li>
+              ))}
+            </ul>
+          )}
+          <ReleaseLink
+            release={release}
+            className="text-sm font-medium text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+          >
+            Read the release notes →
+          </ReleaseLink>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 function CodeBlock({ title, code }: { title: string; code: string }) {
   return (
     <div className="overflow-hidden rounded-xl border border-slate-700 bg-slate-900 dark:bg-slate-950">
@@ -117,6 +192,7 @@ function CodeBlock({ title, code }: { title: string; code: string }) {
 }
 
 export default function HomePage() {
+  const release = getManifest().latestRelease;
   return (
     <div className="flex flex-col">
       {/* Hero */}
@@ -124,15 +200,17 @@ export default function HomePage() {
         <TopologyBackdrop />
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-blue-900/30 via-transparent to-transparent" />
         <div className="relative mx-auto max-w-3xl">
-          <Link
-            href="/docs/main/changelog"
-            className="mb-8 inline-flex items-center gap-2 rounded-full border border-slate-600 bg-slate-900/60 px-3 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-slate-400 hover:text-white"
-          >
-            <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
-              v0.4.0
-            </span>
-            Release notes →
-          </Link>
+          {release && (
+            <ReleaseLink
+              release={release}
+              className="mb-8 inline-flex items-center gap-2 rounded-full border border-slate-600 bg-slate-900/60 px-3 py-1 text-xs font-medium text-slate-300 transition-colors hover:border-slate-400 hover:text-white"
+            >
+              <span className="rounded-full bg-blue-600 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                {release.version}
+              </span>
+              {release.notesPublished ? 'Release notes →' : 'Release on GitHub →'}
+            </ReleaseLink>
+          )}
           <div className="mb-6 flex justify-center">
             <Image
               src="/logos/svg/full-dark.svg"
@@ -153,7 +231,7 @@ export default function HomePage() {
           </p>
           <div className="flex flex-col justify-center gap-4 sm:flex-row">
             <Link
-              href="/docs/main/quickstart"
+              href={latestDocsHref('quickstart')}
               className="inline-flex items-center justify-center rounded-lg bg-blue-600 px-6 py-3 text-base font-semibold text-white shadow-lg shadow-blue-900/40 transition-colors hover:bg-blue-500"
             >
               Get Started →
@@ -178,6 +256,8 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {release && <LatestReleaseSection release={release} />}
 
       {/* Features */}
       <section className="bg-white px-6 py-20 dark:bg-slate-950">
@@ -234,18 +314,24 @@ export default function HomePage() {
               gRPC client. Followers are the same chart, pointed at the leader.
             </p>
             <p className="mb-8 leading-relaxed text-slate-600 dark:text-slate-400">
-              Polling with a revision filter is how you sync changes today; a streaming Watch API is
-              proposed for a future release.
+              To follow changes, stream them with the{' '}
+              <Link
+                href={latestDocsHref('user_guide/watch')}
+                className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+              >
+                Watch API
+              </Link>{' '}
+              or poll with a revision filter.
             </p>
             <div className="flex flex-wrap gap-4 text-sm font-medium">
               <Link
-                href="/docs/main/quickstart"
+                href={latestDocsHref('quickstart')}
                 className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
               >
                 Quickstart →
               </Link>
               <Link
-                href="/docs/main/api"
+                href={latestDocsHref('api')}
                 className="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
               >
                 API reference →

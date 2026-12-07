@@ -1,9 +1,9 @@
 'use client';
 
 import { useRef, useEffect } from 'react';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { SidebarSection, SidebarSubsection, DocPage } from '@/lib/docs';
+import { SidebarSection, SidebarSubsection, DocPage, VersionOption } from '@/lib/docs';
+import VersionPicker from './VersionPicker';
 
 const SCROLL_KEY = 'docs-sidebar-scroll';
 
@@ -23,16 +23,15 @@ interface DocsSidebarProps {
   sections: SidebarSection[];
   currentSlug: string[];
   currentVersion: string;
-  versions: string[];
+  versionOptions: VersionOption[];
 }
 
 export default function DocsSidebar({
   sections,
   currentSlug,
   currentVersion,
-  versions,
+  versionOptions,
 }: DocsSidebarProps) {
-  const router = useRouter();
   // Normalise: drop trailing 'index' so active-state comparisons work with clean URLs
   const currentSlugKey = stripIndex(currentSlug).join('/');
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -54,12 +53,6 @@ export default function DocsSidebar({
     return () => el.removeEventListener('click', save, { capture: true });
   }, []);
 
-  function handleVersionChange(e: React.ChangeEvent<HTMLSelectElement>) {
-    const newVersion = e.target.value;
-    const target = currentSlugKey ? `/docs/${newVersion}/${currentSlugKey}` : `/docs/${newVersion}`;
-    router.push(target);
-  }
-
   return (
     <div ref={scrollRef} className="h-full overflow-y-auto px-4 py-8">
       <aside className="flex min-w-0 flex-col gap-4">
@@ -68,18 +61,7 @@ export default function DocsSidebar({
           <p className="mb-2 px-2 text-xs font-semibold tracking-wider text-slate-400 uppercase dark:text-slate-500">
             Version
           </p>
-          <select
-            id="version-select"
-            value={currentVersion}
-            onChange={handleVersionChange}
-            className="w-full cursor-pointer rounded-md border-0 bg-slate-100 px-2 py-1.5 font-mono text-sm text-slate-700 focus:ring-2 focus:ring-blue-500 focus:outline-none dark:bg-slate-800 dark:text-slate-300"
-          >
-            {versions.map((v) => (
-              <option key={v} value={v}>
-                {v}
-              </option>
-            ))}
-          </select>
+          <VersionPicker options={versionOptions} current={currentVersion} />
         </div>
 
         {/* Divider */}

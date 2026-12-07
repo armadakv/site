@@ -2,20 +2,20 @@
 
 import { useState } from 'react';
 import DocsSidebar from './DocsSidebar';
-import { SidebarSection } from '@/lib/docs';
+import { SidebarSection, VersionOption } from '@/lib/docs';
 
 interface DocsMobileNavProps {
   sections: SidebarSection[];
   currentSlug: string[];
   currentVersion: string;
-  versions: string[];
+  versionOptions: VersionOption[];
 }
 
 export default function DocsMobileNav({
   sections,
   currentSlug,
   currentVersion,
-  versions,
+  versionOptions,
 }: DocsMobileNavProps) {
   const [open, setOpen] = useState(false);
 
@@ -39,7 +39,7 @@ export default function DocsMobileNav({
         </button>
         <span className="text-slate-300 dark:text-slate-600">/</span>
         <span className="truncate text-sm text-slate-500 dark:text-slate-400">
-          v{currentVersion}
+          {currentVersion}
         </span>
       </div>
 
@@ -81,7 +81,7 @@ export default function DocsMobileNav({
             sections={sections}
             currentSlug={currentSlug}
             currentVersion={currentVersion}
-            versions={versions}
+            versionOptions={versionOptions}
           />
         </div>
       </div>

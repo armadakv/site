@@ -26,7 +26,29 @@ export interface VersionDocs {
 export interface DocsManifest {
   versions: string[];
   defaultVersion: string;
+  latestRelease?: LatestRelease | null;
   byVersion: Record<string, VersionDocs>;
+}
+
+/** The newest release tag, summarised from its changelog entry by scripts/sync-docs.mjs. */
+export interface LatestRelease {
+  version: string;
+  date: string | null;
+  /** False between tagging and merging the release notes into the changelog. */
+  notesPublished: boolean;
+  /** The release's changelog entry, or its GitHub release while the notes are pending. */
+  href: string;
+  summary: string | null;
+  highlights: string[];
+}
+
+/** An entry of the docs version switcher. */
+export interface VersionOption {
+  version: string;
+  /** 'latest' for the newest release, 'unreleased' for the default branch. */
+  badge?: 'latest' | 'unreleased';
+  /** The current page in that version, or its closest existing parent page. */
+  href: string;
 }
 
 export interface SidebarSubsection {
@@ -85,6 +107,49 @@ function getSlugCandidates(slug: string[]): string[] {
   }
 
   return candidates;
+}
+
+/** Drop a trailing 'index' segment from a slug. */
+function stripIndex(slug: string[]): string[] {
+  return slug.at(-1) === 'index' ? slug.slice(0, -1) : slug;
+}
+
+/**
+ * Where switching to `version` from the page `slug` leads: the same page if that
+ * version has it, else its closest parent page that exists there, else the root of
+ * that version's docs. Pages come and go between versions, so the same slug often
+ * does not exist in another version.
+ */
+function versionHref(manifest: DocsManifest, version: string, slug: string[]): string {
+  const pages = manifest.byVersion[version]?.pages ?? [];
+  const existing = new Set(pages.map((p) => stripIndex(p.slug).join('/')));
+  const parts = stripIndex(slug);
+  for (let n = parts.length; n > 0; n--) {
+    const key = parts.slice(0, n).join('/');
+    if (existing.has(key)) return `/docs/${version}/${key}`;
+  }
+  return `/docs/${version}`;
+}
+
+/** The version switcher entries for the page `slug`. */
+export function getVersionOptions(slug: string[]): VersionOption[] {
+  const manifest = getManifest();
+  return manifest.versions.map((version) => ({
+    version,
+    badge:
+      version === 'main'
+        ? ('unreleased' as const)
+        : version === manifest.defaultVersion
+          ? ('latest' as const)
+          : undefined,
+    href: versionHref(manifest, version, slug),
+  }));
+}
+
+/** A docs path in the latest released version, e.g. latestDocsHref('quickstart'). */
+export function latestDocsHref(path = ''): string {
+  const { defaultVersion } = getManifest();
+  return path ? `/docs/${defaultVersion}/${path}` : `/docs/${defaultVersion}`;
 }
 
 /** Resolve section from frontmatter, falling back to slug-based heuristic for older docs. */
