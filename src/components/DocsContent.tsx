@@ -4,6 +4,8 @@ import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import type { Components } from 'react-markdown';
 import MermaidDiagram from './MermaidDiagram';
+import CodeTabs from './CodeTabs';
+import { splitCodeTabs } from '@/lib/codeTabs';
 
 interface DocsContentProps {
   content: string;
@@ -175,13 +177,20 @@ function extractText(node: React.ReactNode): string {
 export default function DocsContent({ content }: DocsContentProps) {
   return (
     <article className="min-w-0">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[rehypeRaw]}
-        components={components}
-      >
-        {content}
-      </ReactMarkdown>
+      {splitCodeTabs(content).map((segment, i) =>
+        segment.kind === 'tabs' ? (
+          <CodeTabs key={i} tabs={segment.tabs} />
+        ) : (
+          <ReactMarkdown
+            key={i}
+            remarkPlugins={[remarkGfm]}
+            rehypePlugins={[rehypeRaw]}
+            components={components}
+          >
+            {segment.text}
+          </ReactMarkdown>
+        ),
+      )}
     </article>
   );
 }
