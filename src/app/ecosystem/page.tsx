@@ -129,6 +129,7 @@ export default function EcosystemPage() {
   const manifest = getManifest();
   const clients = clientCards(manifest.clients);
   const armadaVersion = manifest.latestRelease?.version;
+  const consoleVersion = manifest.clients?.console ?? null;
   return (
     <div className="flex flex-col">
       {/* Hero */}
@@ -263,8 +264,18 @@ export default function EcosystemPage() {
                     <span className="font-mono text-sm font-semibold text-slate-900 group-hover:text-blue-600 dark:text-slate-50 dark:group-hover:text-blue-400">
                       {t.name}
                     </span>
-                    <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
-                      {t.category}
+                    <span className="flex shrink-0 items-center gap-2">
+                      {consoleVersion && t.name === 'armada-console' && (
+                        <span
+                          className="rounded-full bg-slate-200 px-2 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                          title={consoleVersion.includes('-') ? 'Pre-release' : 'Latest release'}
+                        >
+                          {consoleVersion}
+                        </span>
+                      )}
+                      <span className="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
+                        {t.category}
+                      </span>
                     </span>
                   </div>
                   <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
