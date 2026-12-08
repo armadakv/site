@@ -42,6 +42,7 @@ const DEFAULT_BRANCH_REFS = [
   'HEAD',
 ];
 const CHANGELOG_FILE = 'docs/changelog.md';
+const CLIENT_REMOTE = process.env.CLIENT_REPO_URL ?? 'https://github.com/armadakv/client.git';
 // A generated release entry heading: "## v0.5.1 - 2026-12-04".
 const RELEASE_HEADING_RE = /^## (v\d+\.\d+\.\d+)[ \t]+-[ \t]+(\d{4}-\d{2}-\d{2})[ \t]*$/;
 
@@ -301,6 +302,32 @@ function latestReleaseSummary(version, date, changelog) {
   };
 }
 
+/**
+ * Latest released versions of the client SDKs, from the tags of the client monorepo: `vX.Y.Z`
+ * releases the Java artifacts, `go/vX.Y.Z` the Go module (both cut from the same commit). Returns
+ * null when the tags cannot be read, so the ecosystem page falls back to unversioned install lines.
+ */
+function clientVersions() {
+  let raw;
+  try {
+    raw = run(`git ls-remote --tags ${CLIENT_REMOTE}`);
+  } catch (err) {
+    console.warn(
+      `Could not list client tags (${err.message.split('\n')[0]}); client versions left out`,
+    );
+    return null;
+  }
+  const latest = (prefix) =>
+    raw
+      .split('\n')
+      .map((line) => line.split('\t')[1] ?? '')
+      .map((ref) => ref.replace(/^refs\/tags\//, ''))
+      .filter((tag) => tag.startsWith(prefix) && SEMVER_RE.test(tag.slice(prefix.length)))
+      .map((tag) => tag.slice(prefix.length))
+      .sort((a, b) => compareVersions(b, a))[0] ?? null;
+  return { java: latest(''), go: latest('go/') };
+}
+
 /** Creation date (YYYY-MM-DD) of a tag's commit, or null. */
 function tagDate(repoPath, tag) {
   try {
@@ -505,6 +532,11 @@ async function main() {
       console.log(
         `Latest release: ${latestTag} (notes ${notesPublished ? 'published' : 'pending'}, ${href})`,
       );
+    }
+
+    manifest.clients = clientVersions();
+    if (manifest.clients) {
+      console.log(`Client versions: Go ${manifest.clients.go}, Java ${manifest.clients.java}`);
     }
 
     // Write manifest

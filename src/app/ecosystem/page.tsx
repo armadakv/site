@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { getManifest, latestDocsHref } from '@/lib/docs';
 
 export const metadata: Metadata = {
   title: 'Ecosystem',
@@ -7,6 +8,7 @@ export const metadata: Metadata = {
 };
 
 const CLIENT_REPO = 'https://github.com/armadakv/client';
+const INSTALL_SCRIPT = 'https://raw.githubusercontent.com/armadakv/armada/master/install.sh';
 
 type Client = {
   name: string;
@@ -15,59 +17,72 @@ type Client = {
   description: string;
   /** Packages, each shown as an install line. */
   packages: { label?: string; install: string }[];
+  /** Latest released version, e.g. "v0.3.0". */
+  version?: string | null;
   href?: string;
   planned?: boolean;
 };
 
-const clients: Client[] = [
-  {
-    name: 'Go',
-    lang: 'Go',
-    langColor: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
-    description:
-      'Idiomatic Go client for KV reads and writes, transactions, revision filters and table management. Optional plugins add Prometheus metrics, OpenTelemetry tracing, and zap or logrus logging.',
-    packages: [
-      { install: 'go get github.com/armadakv/client/go' },
-      {
-        label: 'plugins',
-        install: 'github.com/armadakv/client/go/plugin/{rprom,rotel,rzap,rlogrus}',
-      },
-    ],
-    href: `${CLIENT_REPO}/tree/main/go`,
-  },
-  {
-    name: 'Java / JVM',
-    lang: 'JVM',
-    langColor: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
-    description:
-      'Client for any JVM language, with a Spring Data KeyValue integration for Repository-style access and JUnit / Testcontainers helpers for running a real Armada in tests.',
-    packages: [
-      { label: 'client', install: 'io.armadakv:armada-java-core' },
-      { label: 'Spring', install: 'io.armadakv:armada-java-spring-data' },
-      { label: 'tests', install: 'io.armadakv:armada-java-test' },
-      { label: 'stubs', install: 'io.armadakv:armada-java-grpc' },
-    ],
-    href: `${CLIENT_REPO}/tree/main/java`,
-  },
-  {
-    name: 'Python',
-    lang: 'Python',
-    langColor: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
-    description:
-      'A native Python client is planned. Until then, any Python gRPC toolchain can generate stubs from the proto files.',
-    packages: [],
-    planned: true,
-  },
-  {
-    name: 'Rust',
-    lang: 'Rust',
-    langColor: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
-    description:
-      'A Rust client is planned. Until then, tonic or any Rust gRPC toolchain can generate stubs from the proto files.',
-    packages: [],
-    planned: true,
-  },
-];
+/** The client cards, with the latest released versions read from the client repo's tags at build time. */
+function clientCards(
+  versions: { go: string | null; java: string | null } | null | undefined,
+): Client[] {
+  const go = versions?.go ?? null;
+  const java = versions?.java ?? null;
+  const goAt = go ? `@${go}` : '';
+  const javaAt = java ? `:${java.replace(/^v/, '')}` : '';
+  return [
+    {
+      name: 'Go',
+      lang: 'Go',
+      langColor: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
+      description:
+        'Idiomatic Go client for KV reads and writes, transactions, revision filters and table management. Optional plugins add Prometheus metrics, OpenTelemetry tracing, and zap or logrus logging.',
+      packages: [
+        { install: `go get github.com/armadakv/client/go${goAt}` },
+        {
+          label: 'plugins',
+          install: 'github.com/armadakv/client/go/plugin/{arprom,arotel,arzap,arlogrus}',
+        },
+      ],
+      version: go,
+      href: `${CLIENT_REPO}/tree/main/go`,
+    },
+    {
+      name: 'Java / JVM',
+      lang: 'JVM',
+      langColor: 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300',
+      description:
+        'Client for any JVM language, with a Spring Data KeyValue integration for Repository-style access and JUnit / Testcontainers helpers for running a real Armada in tests.',
+      packages: [
+        { label: 'client', install: `io.armadakv:armada-java-core${javaAt}` },
+        { label: 'Spring', install: `io.armadakv:armada-java-spring-data${javaAt}` },
+        { label: 'tests', install: `io.armadakv:armada-java-test${javaAt}` },
+        { label: 'stubs', install: `io.armadakv:armada-java-grpc${javaAt}` },
+      ],
+      version: java,
+      href: `${CLIENT_REPO}/tree/main/java`,
+    },
+    {
+      name: 'Python',
+      lang: 'Python',
+      langColor: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
+      description:
+        'A native Python client is planned. Until then, any Python gRPC toolchain can generate stubs from the proto files.',
+      packages: [],
+      planned: true,
+    },
+    {
+      name: 'Rust',
+      lang: 'Rust',
+      langColor: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
+      description:
+        'A Rust client is planned. Until then, tonic or any Rust gRPC toolchain can generate stubs from the proto files.',
+      packages: [],
+      planned: true,
+    },
+  ];
+}
 
 const uiClients = [
   {
@@ -85,14 +100,14 @@ const cliClients = [
     category: 'Data plane',
     description:
       'Query CLI for application data: get (by key, prefix or range, with counts, keys-only, streaming and linearizable reads), put, delete, and transactions in the familiar etcdctl cmp / then / else style.',
-    href: '/docs/main/operations_guide/cli/arq',
+    docsPath: 'operations_guide/cli/arq',
   },
   {
     name: 'arctl',
     category: 'Control plane',
     description:
       'Administration CLI: create, list and delete tables, and back up or restore them. Keeps operational commands separate from application data access.',
-    href: '/docs/main/operations_guide/cli/arctl',
+    docsPath: 'operations_guide/cli/arctl',
   },
 ];
 
@@ -111,6 +126,9 @@ function RepoLink({ href }: { href: string }) {
 }
 
 export default function EcosystemPage() {
+  const manifest = getManifest();
+  const clients = clientCards(manifest.clients);
+  const armadaVersion = manifest.latestRelease?.version;
   return (
     <div className="flex flex-col">
       {/* Hero */}
@@ -158,6 +176,11 @@ export default function EcosystemPage() {
                         {c.name}
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
+                        {c.version && (
+                          <span className="rounded-full bg-slate-200 px-2 py-0.5 font-mono text-xs text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                            {c.version}
+                          </span>
+                        )}
                         {c.planned && (
                           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
                             Coming soon
@@ -255,11 +278,37 @@ export default function EcosystemPage() {
             <h3 className="mb-4 text-sm font-semibold tracking-widest text-slate-400 uppercase">
               CLI Tools
             </h3>
+            <div className="mb-6 rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-slate-800 dark:bg-slate-900">
+              <p className="mb-3 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                Install <code className="font-mono text-slate-800 dark:text-slate-200">arq</code>{' '}
+                and <code className="font-mono text-slate-800 dark:text-slate-200">arctl</code> from
+                the latest release{armadaVersion ? ` (${armadaVersion})` : ''}. The script downloads
+                prebuilt binaries for Linux and macOS, falls back to{' '}
+                <code className="font-mono text-slate-800 dark:text-slate-200">go install</code>{' '}
+                elsewhere (e.g. Windows in Git Bash), and installs to{' '}
+                <code className="font-mono text-slate-800 dark:text-slate-200">/usr/local/bin</code>
+                .
+              </p>
+              <code className="block overflow-x-auto rounded-md bg-slate-900 px-3 py-2 font-mono text-xs whitespace-nowrap text-slate-100 dark:bg-slate-950">
+                curl -sSfL {INSTALL_SCRIPT} | sh
+              </code>
+              <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+                Choose the directory, version, or tools with{' '}
+                <code className="font-mono">sh -s -- -b DIR -v VERSION arq</code>; see{' '}
+                <Link
+                  href="/docs/main/operations_guide/cli#installation"
+                  className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
+                >
+                  installation
+                </Link>{' '}
+                for details and manual downloads.
+              </p>
+            </div>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               {cliClients.map((t) => (
                 <Link
                   key={t.name}
-                  href={t.href}
+                  href={latestDocsHref(t.docsPath)}
                   className="group flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-6 transition-colors hover:border-blue-400 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-blue-500"
                 >
                   <div className="flex items-center justify-between">
