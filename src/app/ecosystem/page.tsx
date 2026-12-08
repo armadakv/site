@@ -39,9 +39,9 @@ function clientCards(
       description:
         'Idiomatic Go client for KV reads and writes, transactions, revision filters and table management. Optional plugins add Prometheus metrics, OpenTelemetry tracing, and zap or logrus logging.',
       packages: [
-        { install: `go get github.com/armadakv/client/go${goAt}` },
+        { label: 'Client', install: `go get github.com/armadakv/client/go${goAt}` },
         {
-          label: 'plugins',
+          label: 'Plugins',
           install: 'github.com/armadakv/client/go/plugin/{arprom,arotel,arzap,arlogrus}',
         },
       ],
@@ -55,10 +55,10 @@ function clientCards(
       description:
         'Client for any JVM language, with a Spring Data KeyValue integration for Repository-style access and JUnit / Testcontainers helpers for running a real Armada in tests.',
       packages: [
-        { label: 'client', install: `io.armadakv:armada-java-core${javaAt}` },
+        { label: 'Client', install: `io.armadakv:armada-java-core${javaAt}` },
         { label: 'Spring', install: `io.armadakv:armada-java-spring-data${javaAt}` },
-        { label: 'tests', install: `io.armadakv:armada-java-test${javaAt}` },
-        { label: 'stubs', install: `io.armadakv:armada-java-grpc${javaAt}` },
+        { label: 'Tests', install: `io.armadakv:armada-java-test${javaAt}` },
+        { label: 'Stubs', install: `io.armadakv:armada-java-grpc${javaAt}` },
       ],
       version: java,
       href: `${CLIENT_REPO}/tree/main/java`,
