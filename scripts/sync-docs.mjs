@@ -42,6 +42,8 @@ const DEFAULT_BRANCH_REFS = [
   'HEAD',
 ];
 const CHANGELOG_FILE = 'docs/changelog.md';
+const CLIENT_REMOTE = process.env.CLIENT_REPO_URL ?? 'https://github.com/armadakv/client.git';
+const CONSOLE_REMOTE = process.env.CONSOLE_REPO_URL ?? 'https://github.com/armadakv/console.git';
 // A generated release entry heading: "## v0.5.1 - 2026-12-04".
 const RELEASE_HEADING_RE = /^## (v\d+\.\d+\.\d+)[ \t]+-[ \t]+(\d{4}-\d{2}-\d{2})[ \t]*$/;
 
@@ -301,6 +303,86 @@ function latestReleaseSummary(version, date, changelog) {
   };
 }
 
+const RELEASE_TAG_RE = /^v(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;
+
+/**
+ * Compare two release tags by semver precedence, pre-releases included: a release sorts after its
+ * pre-releases, and pre-release identifiers compare numerically when both are numbers (rc.10 > rc.9).
+ */
+function compareReleaseTags(a, b) {
+  const [, ...pa] = a.match(RELEASE_TAG_RE);
+  const [, ...pb] = b.match(RELEASE_TAG_RE);
+  for (let i = 0; i < 3; i++) {
+    const d = Number(pa[i]) - Number(pb[i]);
+    if (d !== 0) return d;
+  }
+  if (!pa[3] || !pb[3]) return (pa[3] ? -1 : 0) - (pb[3] ? -1 : 0);
+  const ia = pa[3].split('.');
+  const ib = pb[3].split('.');
+  for (let i = 0; i < Math.max(ia.length, ib.length); i++) {
+    if (ia[i] === undefined) return -1;
+    if (ib[i] === undefined) return 1;
+    const na = /^\d+$/.test(ia[i]);
+    const nb = /^\d+$/.test(ib[i]);
+    const d =
+      na && nb
+        ? Number(ia[i]) - Number(ib[i])
+        : na !== nb
+          ? na
+            ? -1
+            : 1
+          : ia[i].localeCompare(ib[i]);
+    if (d !== 0) return d;
+  }
+  return 0;
+}
+
+/**
+ * Release tags of a repository (`git ls-remote`, no clone), or null when they cannot be read, so
+ * the ecosystem page falls back to unversioned entries instead of failing the build.
+ */
+function remoteTags(remote, name) {
+  try {
+    return run(`git ls-remote --tags ${remote}`)
+      .split('\n')
+      .map((line) => (line.split('\t')[1] ?? '').replace(/^refs\/tags\//, ''))
+      .filter((tag) => tag && !tag.endsWith('^{}'));
+  } catch (err) {
+    console.warn(
+      `Could not list ${name} tags (${err.message.split('\n')[0]}); ${name} version left out`,
+    );
+    return null;
+  }
+}
+
+/**
+ * Latest release tag with the given prefix, e.g. "go/" for "go/v0.3.0" -> "v0.3.0". Stable releases
+ * win; pre-releases count only when there is no stable release yet.
+ */
+function latestTag(tags, prefix = '') {
+  const candidates = (tags ?? [])
+    .filter((tag) => tag.startsWith(prefix) && RELEASE_TAG_RE.test(tag.slice(prefix.length)))
+    .map((tag) => tag.slice(prefix.length));
+  const stable = candidates.filter((tag) => !tag.includes('-'));
+  const pool = stable.length > 0 ? stable : candidates;
+  return pool.sort((a, b) => compareReleaseTags(b, a))[0] ?? null;
+}
+
+/**
+ * Latest released versions for the ecosystem page: the client SDKs from the client monorepo's tags
+ * (`vX.Y.Z` releases the Java artifacts, `go/vX.Y.Z` the Go module, both from the same commit) and
+ * the console from its tags.
+ */
+function ecosystemVersions() {
+  const clientTags = remoteTags(CLIENT_REMOTE, 'client');
+  const consoleTags = remoteTags(CONSOLE_REMOTE, 'console');
+  return {
+    java: latestTag(clientTags),
+    go: latestTag(clientTags, 'go/'),
+    console: latestTag(consoleTags),
+  };
+}
+
 /** Creation date (YYYY-MM-DD) of a tag's commit, or null. */
 function tagDate(repoPath, tag) {
   try {
@@ -506,6 +588,10 @@ async function main() {
         `Latest release: ${latestTag} (notes ${notesPublished ? 'published' : 'pending'}, ${href})`,
       );
     }
+
+    manifest.clients = ecosystemVersions();
+    const { go, java, console: consoleVersion } = manifest.clients;
+    console.log(`Ecosystem versions: Go ${go}, Java ${java}, console ${consoleVersion}`);
 
     // Write manifest
     const manifestPath = path.join(SITE_ROOT, 'src', 'generated', 'docs-manifest.json');

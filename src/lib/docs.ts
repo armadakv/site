@@ -27,6 +27,11 @@ export interface DocsManifest {
   versions: string[];
   defaultVersion: string;
   latestRelease?: LatestRelease | null;
+  /**
+   * Latest released versions of the client SDKs and the console (e.g. "v0.3.0"); each is null when
+   * the build could not read it.
+   */
+  clients?: { go: string | null; java: string | null; console?: string | null } | null;
   byVersion: Record<string, VersionDocs>;
 }
 
