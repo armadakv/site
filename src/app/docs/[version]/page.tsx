@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { getManifest, getDocPage } from '@/lib/docs';
 import DocsVersionPage from '../[version]/[...slug]/page';
 
+export const dynamicParams = false;
+
 export async function generateStaticParams() {
   const manifest = getManifest();
   return manifest.versions.map((version) => ({ version }));

@@ -12,6 +12,8 @@ import DocsSidebar from '@/components/DocsSidebar';
 import DocsMobileNav from '@/components/DocsMobileNav';
 import DocsContent from '@/components/DocsContent';
 
+export const dynamicParams = false;
+
 interface PageProps {
   params: Promise<{ version: string; slug: string[] }>;
 }

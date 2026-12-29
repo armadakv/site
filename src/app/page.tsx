@@ -88,7 +88,7 @@ const features: { icon: keyof typeof icon; title: string; description: string }[
   },
 ];
 
-const HELM = `helm repo add armada https://armadakv.github.io/armada-helm
+const HELM = `helm repo add armada https://armadakv.github.io/charts
 helm install armada armada/armada`;
 
 const GO = `import client "github.com/armadakv/client/go"
