@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { Route } from 'next';
 import Image from 'next/image';
 import { TopologyBackdrop } from '@/components/TopologyAnimation';
 import { getManifest, latestDocsHref, type LatestRelease } from '@/lib/docs';
@@ -116,7 +117,7 @@ function ReleaseLink({
 }) {
   if (release.href.startsWith('/')) {
     return (
-      <Link href={release.href} className={className}>
+      <Link href={release.href as Route} className={className}>
         {children}
       </Link>
     );
@@ -358,29 +359,31 @@ export default function HomePage() {
             Learn more
           </h2>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3">
-            {[
-              {
-                href: '/use-cases',
-                title: 'Use Cases',
-                description:
-                  'Config distribution, feature flags, edge caching — see where Armada fits in your stack.',
-                cta: 'Explore use cases →',
-              },
-              {
-                href: '/architecture',
-                title: 'Architecture',
-                description:
-                  'Hub-and-spoke topology, multi-group Raft, MVCC versioning — understand how Armada works.',
-                cta: 'See how it works →',
-              },
-              {
-                href: '/ecosystem',
-                title: 'Ecosystem',
-                description:
-                  'Official Go and Java clients, community tools, and the gRPC API surface.',
-                cta: 'Browse the ecosystem →',
-              },
-            ].map((item) => (
+            {(
+              [
+                {
+                  href: '/use-cases',
+                  title: 'Use Cases',
+                  description:
+                    'Config distribution, feature flags, edge caching — see where Armada fits in your stack.',
+                  cta: 'Explore use cases →',
+                },
+                {
+                  href: '/architecture',
+                  title: 'Architecture',
+                  description:
+                    'Hub-and-spoke topology, multi-group Raft, MVCC versioning — understand how Armada works.',
+                  cta: 'See how it works →',
+                },
+                {
+                  href: '/ecosystem',
+                  title: 'Ecosystem',
+                  description:
+                    'Official Go and Java clients, community tools, and the gRPC API surface.',
+                  cta: 'Browse the ecosystem →',
+                },
+              ] as const
+            ).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}

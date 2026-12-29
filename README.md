@@ -6,7 +6,7 @@ The official website for [Armada KV](https://github.com/armadakv/armada) — a d
 
 ### Prerequisites
 
-- Node.js 20+
+- Node.js 26+ (see `.nvmrc`)
 - The `armada` repository cloned as a sibling directory (`../armada`) **or** internet access for the CI remote-clone path
 
 ### Setup
@@ -44,7 +44,7 @@ Key configuration lives in `netlify.toml`:
 
 - **Build command**: `npm run build` (triggers `prebuild` → docs sync → Next.js build)
 - **Publish directory**: `.next`
-- **Node version**: 20
+- **Node version**: 26
 
 No extra Netlify environment variables are required for a basic deployment. Set `ARMADA_REPO_URL` only if you need to pull docs from a fork.
 

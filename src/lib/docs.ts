@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import type { Route } from 'next';
 
 export interface DocPage {
   slug: string[];
@@ -53,7 +54,7 @@ export interface VersionOption {
   /** 'latest' for the newest release, 'unreleased' for the default branch. */
   badge?: 'latest' | 'unreleased';
   /** The current page in that version, or its closest existing parent page. */
-  href: string;
+  href: Route;
 }
 
 export interface SidebarSubsection {
@@ -125,15 +126,15 @@ function stripIndex(slug: string[]): string[] {
  * that version's docs. Pages come and go between versions, so the same slug often
  * does not exist in another version.
  */
-function versionHref(manifest: DocsManifest, version: string, slug: string[]): string {
+function versionHref(manifest: DocsManifest, version: string, slug: string[]): Route {
   const pages = manifest.byVersion[version]?.pages ?? [];
   const existing = new Set(pages.map((p) => stripIndex(p.slug).join('/')));
   const parts = stripIndex(slug);
   for (let n = parts.length; n > 0; n--) {
     const key = parts.slice(0, n).join('/');
-    if (existing.has(key)) return `/docs/${version}/${key}`;
+    if (existing.has(key)) return `/docs/${version}/${key}` as Route;
   }
-  return `/docs/${version}`;
+  return `/docs/${version}` as Route;
 }
 
 /** The version switcher entries for the page `slug`. */
@@ -152,9 +153,9 @@ export function getVersionOptions(slug: string[]): VersionOption[] {
 }
 
 /** A docs path in the latest released version, e.g. latestDocsHref('quickstart'). */
-export function latestDocsHref(path = ''): string {
+export function latestDocsHref(path = ''): Route {
   const { defaultVersion } = getManifest();
-  return path ? `/docs/${defaultVersion}/${path}` : `/docs/${defaultVersion}`;
+  return path ? (`/docs/${defaultVersion}/${path}` as Route) : (`/docs/${defaultVersion}` as Route);
 }
 
 /** Resolve section from frontmatter, falling back to slug-based heuristic for older docs. */

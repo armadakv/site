@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Route } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
@@ -227,7 +227,7 @@ export default function UseCasesPage() {
                 </ul>
                 <div className="mt-auto pt-2">
                   <Link
-                    href={uc.link.href}
+                    href={uc.link.href as Route}
                     className="text-sm font-medium text-blue-600 transition-colors hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"
                   >
                     {uc.link.label} →
