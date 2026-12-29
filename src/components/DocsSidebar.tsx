@@ -2,6 +2,7 @@
 
 import { useRef, useEffect } from 'react';
 import Link from 'next/link';
+import type { Route } from 'next';
 import { SidebarSection, SidebarSubsection, DocPage, VersionOption } from '@/lib/docs';
 import VersionPicker from './VersionPicker';
 
@@ -14,9 +15,11 @@ function stripIndex(slug: string[] | undefined): string[] {
 }
 
 /** Build a clean doc href, omitting trailing /index. */
-function docHref(version: string, slug: string[]): string {
+function docHref(version: string, slug: string[]): Route {
   const parts = stripIndex(slug);
-  return parts.length > 0 ? `/docs/${version}/${parts.join('/')}` : `/docs/${version}`;
+  return parts.length > 0
+    ? (`/docs/${version}/${parts.join('/')}` as Route)
+    : (`/docs/${version}` as Route);
 }
 
 interface DocsSidebarProps {

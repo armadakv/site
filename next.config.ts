@@ -23,6 +23,7 @@ function unversionedDocsRedirects() {
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  typedRoutes: true,
   reactCompiler: true,
   experimental: {
     turbopackRustReactCompiler: true,

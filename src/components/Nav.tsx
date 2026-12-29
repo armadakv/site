@@ -4,8 +4,9 @@ import { useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname } from 'next/navigation';
+import type { Route } from 'next';
 
-const links = [
+const links: { href: Route; label: string }[] = [
   { href: '/use-cases', label: 'Use Cases' },
   { href: '/architecture', label: 'Architecture' },
   { href: '/ecosystem', label: 'Ecosystem' },
