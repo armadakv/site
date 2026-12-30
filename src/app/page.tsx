@@ -379,7 +379,7 @@ export default function HomePage() {
                   href: '/ecosystem',
                   title: 'Ecosystem',
                   description:
-                    'Official Go and Java clients, community tools, and the gRPC API surface.',
+                    'Official Go, Java, Python and Rust clients, community tools, and the gRPC API surface.',
                   cta: 'Browse the ecosystem →',
                 },
               ] as const
