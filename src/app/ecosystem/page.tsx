@@ -25,12 +25,19 @@ type Client = {
 
 /** The client cards, with the latest released versions read from the client repo's tags at build time. */
 function clientCards(
-  versions: { go: string | null; java: string | null } | null | undefined,
+  versions:
+    | { go: string | null; java: string | null; python?: string | null; rust?: string | null }
+    | null
+    | undefined,
 ): Client[] {
   const go = versions?.go ?? null;
   const java = versions?.java ?? null;
+  const python = versions?.python ?? null;
+  const rust = versions?.rust ?? null;
   const goAt = go ? `@${go}` : '';
   const javaAt = java ? `:${java.replace(/^v/, '')}` : '';
+  const pythonAt = python ? `==${python.replace(/^v/, '')}` : '';
+  const rustAt = rust ? `@${rust.replace(/^v/, '')}` : '';
   return [
     {
       name: 'Go',
@@ -68,18 +75,20 @@ function clientCards(
       lang: 'Python',
       langColor: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-300',
       description:
-        'A native Python client is planned. Until then, any Python gRPC toolchain can generate stubs from the proto files.',
-      packages: [],
-      planned: true,
+        'Asyncio client built on grpcio for KV reads and writes, transactions, revision filters, watches and table management, with typed responses.',
+      packages: [{ label: 'Client', install: `pip install armadakv${pythonAt}` }],
+      version: python,
+      href: `${CLIENT_REPO}/tree/main/python`,
     },
     {
       name: 'Rust',
       lang: 'Rust',
       langColor: 'bg-rose-100 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
       description:
-        'A Rust client is planned. Until then, tonic or any Rust gRPC toolchain can generate stubs from the proto files.',
-      packages: [],
-      planned: true,
+        'Async client on tokio and tonic for KV reads and writes, transactions, revision filters, watches and table management.',
+      packages: [{ label: 'Client', install: `cargo add armadakv${rustAt}` }],
+      version: rust,
+      href: `${CLIENT_REPO}/tree/main/rust`,
     },
   ];
 }
@@ -165,8 +174,8 @@ export default function EcosystemPage() {
               >
                 armadakv/client
               </a>{' '}
-              monorepo. The Go and JVM SDKs are built from the same pinned copy of the protocol and
-              checked by a shared conformance suite against Armada release images.
+              monorepo. The Go, JVM, Python and Rust SDKs are built from the same pinned copy of the
+              protocol and checked by a shared conformance suite against Armada release images.
             </p>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
               {clients.map((c) => {

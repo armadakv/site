@@ -376,8 +376,12 @@ function latestTag(tags, prefix = '') {
 function ecosystemVersions() {
   const clientTags = remoteTags(CLIENT_REMOTE, 'client');
   const consoleTags = remoteTags(CONSOLE_REMOTE, 'console');
+  // The repo-wide vX.Y.Z tag publishes the Java artifacts, the Python package and the Rust crate.
+  const release = latestTag(clientTags);
   return {
-    java: latestTag(clientTags),
+    java: release,
+    python: release,
+    rust: release,
     go: latestTag(clientTags, 'go/'),
     console: latestTag(consoleTags),
   };
@@ -590,8 +594,10 @@ async function main() {
     }
 
     manifest.clients = ecosystemVersions();
-    const { go, java, console: consoleVersion } = manifest.clients;
-    console.log(`Ecosystem versions: Go ${go}, Java ${java}, console ${consoleVersion}`);
+    const { go, java, python, rust, console: consoleVersion } = manifest.clients;
+    console.log(
+      `Ecosystem versions: Go ${go}, Java ${java}, Python ${python}, Rust ${rust}, console ${consoleVersion}`,
+    );
 
     // Write manifest
     const manifestPath = path.join(SITE_ROOT, 'src', 'generated', 'docs-manifest.json');
